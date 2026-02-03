@@ -31,6 +31,17 @@ class RedisConnection {
     return SecureSocket.connect(host, port).then((SecureSocket sock) {
       _socket = sock;
       disable_nagle(true);
+      // Enable TCP keepalive for Linux (Kubernetes containers)
+      _socket!.setOption(SocketOption.tcpNoDelay, true);
+      _socket!.setRawOption(RawSocketOption.fromBool(
+        1,      // SOL_SOCKET
+        9,      // SO_KEEPALIVE
+        true
+      ));
+      // Optional: Configure keepalive timing (60s idle, 10s interval, 3 probes)
+      _socket!.setRawOption(RawSocketOption.fromInt(6, 4, 30));  // TCP_KEEPIDLE
+      _socket!.setRawOption(RawSocketOption.fromInt(6, 5, 10));  // TCP_KEEPINTVL
+      _socket!.setRawOption(RawSocketOption.fromInt(6, 6, 3));   // TCP_KEEPCNT
       _stream = LazyStream.fromstream(_socket!);
       return Command(this);
     });
